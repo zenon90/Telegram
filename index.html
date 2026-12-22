@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة ومغادرة مجموعات تليجرام</title>
+    <!-- استدعاء مكتبة Telegram Web App ومكتبة GramJS للمتصفح -->
+    <script src="https://telegram.org"></script>
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        :root {
+            --bg: #0b0714;
+            --card: #161026;
+            --border: #2e1d52;
+            --neon: #9d4edd;
+            --neon-glow: rgba(157, 78, 221, 0.35);
+            --danger: #ff2a5f;
+            --text: #f3e8ff;
+            --muted: #a799b7;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .container { width: 100%; max-width: 540px; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        h2 { margin-top: 0; font-size: 1.25rem; color: #e0aaff; text-align: center; }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 14px;
+            background: #0f0a1c;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: #fff;
+            outline: none;
+            font-size: 0.95rem;
+        }
+        input:focus { border-color: var(--neon); box-shadow: 0 0 8px var(--neon-glow); }
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #7b2cbf, #9d4edd);
+            color: #fff;
+            box-shadow: 0 4px 15px var(--neon-glow);
+        }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn-danger {
+            background: var(--danger);
+            color: #fff;
+            margin-top: 10px;
+        }
+        .btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .select-all-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #e0aaff;
+        }
+        .list { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .item-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #100b1d;
+            border: 1px solid var(--border);
+            padding: 12px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+        .item-card:hover { border-color: var(--neon); }
+        .item-info { display: flex; align-items: center; gap: 12px; overflow: hidden; }
+        .item-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+        .badge {
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(157, 78, 221, 0.2);
+            color: #e0aaff;
+            flex-shrink: 0;
+        }
+        input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--neon); cursor: pointer; }
+        .hidden { display: none; }
+        .status { text-align: center; font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- بطاقة تسجيل الدخول -->
+    <div id="login-card" class="card">
+        <h2>تسجيل الدخول لحساب تليجرام</h2>
+        <div id="step-1">
+            <label>API ID (من my.telegram.org)</label>
+            <input type="number" id="api-id" placeholder="مثال: 12345678">
+            
+            <label>API Hash</label>
+            <input type="text" id="api-hash" placeholder="أدخل كود API Hash">
+            
+            <label>رقم الهاتف (مع رمز الدولة)</label>
+            <input type="tel" id="phone" placeholder="مثال: +201000000000" dir="ltr">
+            
+            <button class="btn-primary" id="btn-send-code">إرسال كود التحقق</button>
+        </div>
+
+        <div id="step-2" class="hidden">
+            <label>كود التحقق المرسل لتليجرام</label>
+            <input type="text" id="code" placeholder="أدخل الكود المكون من 5 أرقام">
+            
+            <label>كلمة مرور التحقق بخطوتين (إن وجدت)</label>
+            <input type="password" id="password" placeholder="اتركه فارغاً إذا لم تفعل 2FA">
+            
+            <button class="btn-primary" id="btn-verify">تأكيد الدخول</button>
+        </div>
+        <div id="login-status" class="status"></div>
+    </div>
+
+    <!-- بطاقة المجموعات والقنوات -->
+    <div id="dashboard-card" class="card hidden">
+        <h2>المجموعات والقنوات (<span id="total-count">0</span>)</h2>
+        
+        <div class="toolbar">
+            <label class="select-all-label">
+                <input type="checkbox" id="select-all">
+                <span>تحديد الكل</span>
+            </label>
+            <button id="btn-logout" style="width: auto; padding: 6px 12px; background: #2a1f42; color: #fff; font-size: 0.8rem;">خروج</button>
+        </div>
+
+        <div id="dialogs-list" class="list"></div>
+
+        <button class="btn-danger" id="btn-leave" disabled>مغادرة وحذف المحدد (0)</button>
+        <div id="action-status" class="status"></div>
+    </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
+
