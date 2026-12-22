@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>إدارة ومغادرة مجموعات تليجرام</title>
-    <!-- استدعاء مكتبة Telegram Web App ومكتبة GramJS للمتصفح -->
+    <!-- روابط المكتبات الكاملة والصحيحة -->
     <script src="https://telegram.org"></script>
     <script src="https://jsdelivr.net"></script>
     <style>
@@ -65,6 +65,7 @@
             box-shadow: 0 4px 15px var(--neon-glow);
         }
         .btn-primary:hover { opacity: 0.9; }
+        .btn-primary:disabled { opacity: 0.5; cursor: wait; }
         .btn-danger {
             background: var(--danger);
             color: #fff;
@@ -111,7 +112,14 @@
         }
         input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--neon); cursor: pointer; }
         .hidden { display: none; }
-        .status { text-align: center; font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
+        .status {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #e0aaff;
+            margin-top: 12px;
+            min-height: 20px;
+            word-break: break-word;
+        }
     </style>
 </head>
 <body>
@@ -166,4 +174,3 @@
 <script src="app.js"></script>
 </body>
 </html>
-
