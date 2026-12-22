@@ -1,17 +1,13 @@
-// تهيئة واجهة تليجرام المصغرة إن وجدت
+// تهيئة واجهة تليجرام المصغرة
 if (window.Telegram && window.Telegram.WebApp) {
     window.Telegram.WebApp.ready();
     window.Telegram.WebApp.expand();
 }
 
-const { TelegramClient, Api } = telegram;
-const { StringSession } = telegram.sessions;
-
 let client = null;
 let phoneCodeHash = null;
 let dialogsData = [];
 
-// عناصر الواجهة
 const loginCard = document.getElementById('login-card');
 const dashboardCard = document.getElementById('dashboard-card');
 const step1 = document.getElementById('step-1');
@@ -22,8 +18,21 @@ const dialogsList = document.getElementById('dialogs-list');
 const selectAllCheckbox = document.getElementById('select-all');
 const btnLeave = document.getElementById('btn-leave');
 const totalCountSpan = document.getElementById('total-count');
+const btnSendCode = document.getElementById('btn-send-code');
 
-// التحقق من وجود جلسة محفوظة مسبقاً في المتصفح
+// التأكد من تحميل مكتبة GramJS أو تحميلها من مصدر بديل
+function ensureGramJS() {
+    return new Promise((resolve, reject) => {
+        if (window.telegram) return resolve(window.telegram);
+        const script = document.createElement('script');
+        script.src = 'https://unpkg.com';
+        script.onload = () => window.telegram ? resolve(window.telegram) : reject(new Error('تعذر تهيئة مكتبة تليجرام'));
+        script.onerror = () => reject(new Error('فشل تحميل المكتبة، تحقق من اتصال الإنترنت'));
+        document.head.appendChild(script);
+    });
+}
+
+// استعادة الجلسة عند فتح الصفحة
 window.addEventListener('DOMContentLoaded', async () => {
     const savedSession = localStorage.getItem('tg_session');
     const savedApiId = localStorage.getItem('tg_api_id');
@@ -32,6 +41,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (savedSession && savedApiId && savedApiHash) {
         loginStatus.textContent = 'جاري استعادة الجلسة...';
         try {
+            const tg = await ensureGramJS();
+            const { TelegramClient } = tg;
+            const { StringSession } = tg.sessions;
+
             client = new TelegramClient(
                 new StringSession(savedSession),
                 parseInt(savedApiId),
@@ -51,7 +64,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 
 // 1. إرسال كود التحقق
-document.getElementById('btn-send-code').addEventListener('click', async () => {
+btnSendCode.addEventListener('click', async () => {
     const apiId = parseInt(document.getElementById('api-id').value);
     const apiHash = document.getElementById('api-hash').value.trim();
     const phone = document.getElementById('phone').value.trim();
@@ -61,14 +74,23 @@ document.getElementById('btn-send-code').addEventListener('click', async () => {
         return;
     }
 
-    loginStatus.textContent = 'جاري الاتصال بتليجرام وإرسال الكود...';
+    btnSendCode.disabled = true;
+    loginStatus.textContent = 'جاري تجهيز الاتصال بخوادم تليجرام...';
+
     try {
+        const tg = await ensureGramJS();
+        const { TelegramClient } = tg;
+        const { StringSession } = tg.sessions;
+
         client = new TelegramClient(new StringSession(''), apiId, apiHash, {
             connectionRetries: 5,
-            useWSS: true // ضروري للعمل من المتصفح على GitHub Pages
+            useWSS: true
         });
+
+        loginStatus.textContent = 'جاري الاتصال بسيرفر تليجرام...';
         await client.connect();
 
+        loginStatus.textContent = 'جاري إرسال رمز التحقق إلى حسابك...';
         const result = await client.sendCode({ apiId, apiHash }, phone);
         phoneCodeHash = result.phoneCodeHash;
 
@@ -77,9 +99,12 @@ document.getElementById('btn-send-code').addEventListener('click', async () => {
 
         step1.classList.add('hidden');
         step2.classList.remove('hidden');
-        loginStatus.textContent = 'تم إرسال الكود! تفقد رسائلك في تليجرام.';
+        loginStatus.textContent = 'تم إرسال الكود! تفقد رسائل تليجرام الرسمية.';
     } catch (err) {
-        loginStatus.textContent = 'خطأ: ' + (err.errorMessage || err.message);
+        console.error(err);
+        loginStatus.textContent = 'خطأ: ' + (err.errorMessage || err.message || 'فشل الاتصال');
+    } finally {
+        btnSendCode.disabled = false;
     }
 });
 
@@ -96,8 +121,9 @@ document.getElementById('btn-verify').addEventListener('click', async () => {
         return;
     }
 
-    loginStatus.textContent = 'جاري التحقق من الدخول...';
+    loginStatus.textContent = 'جاري التحقق من الكود...';
     try {
+        const { Api } = window.telegram;
         try {
             await client.invoke(
                 new Api.auth.SignIn({
@@ -121,10 +147,10 @@ document.getElementById('btn-verify').addEventListener('click', async () => {
             }
         }
 
-        // حفظ الجلسة في المتصفح
         localStorage.setItem('tg_session', client.session.save());
         showDashboard();
     } catch (err) {
+        console.error(err);
         loginStatus.textContent = 'فشل الدخول: ' + (err.errorMessage || err.message);
     }
 });
@@ -166,7 +192,6 @@ function renderList() {
         dialogsList.appendChild(card);
     });
 
-    // مراقبة التحديد الفردي
     document.querySelectorAll('.item-checkbox').forEach(cb => {
         cb.addEventListener('change', () => {
             const all = document.querySelectorAll('.item-checkbox');
@@ -200,6 +225,7 @@ btnLeave.addEventListener('click', async () => {
     }
 
     btnLeave.disabled = true;
+    const { Api } = window.telegram;
     let successCount = 0;
 
     for (let i = 0; i  setTimeout(r, 1500));
@@ -209,10 +235,10 @@ btnLeave.addEventListener('click', async () => {
     }
 
     actionStatus.textContent = `اكتملت العملية! تم مغادرة وحذف ${successCount} بنجاح.`;
-    await showDashboard(); // تحديث القائمة
+    await showDashboard();
 });
 
-// تسجيل الخروج وحذف الجلسة من المتصفح
+// تسجيل الخروج
 document.getElementById('btn-logout').addEventListener('click', () => {
     localStorage.removeItem('tg_session');
     location.reload();
@@ -223,4 +249,3 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
-
